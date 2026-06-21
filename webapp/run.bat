@@ -9,11 +9,11 @@ cd /d "%~dp0"
 
 echo [1/3] Checking python dependencies...
 python -c "import fastapi, uvicorn, pandas" 2>nul
-if %errorlevel% neq 0 (
+if errorlevel 1 (
     echo [!] Missing dependencies. Installing via pip...
     pip install fastapi uvicorn pandas
 ) else (
-    echo [✓] All required packages (FastAPI, Uvicorn, Pandas) are installed.
+    echo [✓] All required packages FastAPI, Uvicorn, Pandas are installed.
 )
 
 echo.
