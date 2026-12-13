@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from database import DATA_DIR, NOTEBOOKS_DIR, REPO_ROOT, TABLE_DOMAINS, UniverseDatabase
+from database import DATA_DIR, NOTEBOOKS_DIR, UniverseDatabase
 
 app = FastAPI(
     title="Campus-Database-Universe API",

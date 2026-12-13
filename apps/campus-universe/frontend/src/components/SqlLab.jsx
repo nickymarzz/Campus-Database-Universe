@@ -39,16 +39,21 @@ export default function SqlLab({ initialSql = '', onHighlightTables, onDatabaseC
   );
 
   useEffect(() => {
+    let cancelled = false;
     fetch('/api/presets')
       .then((r) => r.json())
       .then((data) => {
+        if (cancelled) return;
         setPresets(data);
-        if (data.length > 0 && !initialSql) {
+        if (data.length > 0) {
           setSql((current) => current || data[0].sql);
         }
       })
       .catch(() => {});
-  }, [initialSql]);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!initialSql) return;
