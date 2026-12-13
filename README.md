@@ -63,9 +63,9 @@ graph LR
 |---|---|---|
 | `app/backend/` | New Unified API | FastAPI + SQLite 30-table interconnected database, Spark SQL compatibility layer, graph introspection API, Student 360° API, Sejong NLP & Jupyter Notebook API, pytest suite. |
 | `app/frontend/` | New Unified Web App | React + Vite + `3d-force-graph` / Three.js Obsidian-style 3D database graph, Cross-Domain SQL Lab, Student 360° Journey Explorer, Databricks Notebook & NLP Dashboard. |
-| `projects/uni-db/` | `nickymarzz/UniDB-Database-Project` | Full original UniDB T-SQL scripts (`Uni_DB.sql`), Express MSSQL backend, React frontend, and git commit history. |
-| `projects/recipe-db/` | `nickymarzz/WorldPlate-Recipe-App-Database` | Full original WorldPlate Recipe DB T-SQL scripts (`query_2nd.sql`), Express MSSQL backend, React frontend, and git commit history. |
-| `projects/databricks/` | `nickymarzz/databricksproject` | Full original PySpark/Spark SQL notebooks (`*.ipynb`), retail & Sejong University datasets (`data/`), FastAPI webapp, and git commit history. |
+| `projects/uni-db/` | `nickymarzz/UniDB-Database-Project` | Original UniDB T-SQL schema (`Uni_DB.sql`) with full git commit history preserved. |
+| `projects/recipe-db/` | `nickymarzz/WorldPlate-Recipe-App-Database` | Original WorldPlate Recipe DB T-SQL schema (`query_2nd.sql`) with full git commit history preserved. |
+| `projects/databricks/` | `nickymarzz/databricksproject` | Original PySpark/Spark SQL notebooks (`notebooks/*.ipynb`) and retail & Sejong University datasets (`data/`) with full git commit history preserved. |
 
 ## Key Features
 
