@@ -134,3 +134,52 @@ def test_built_frontend_served_at_root():
     assert resp.status_code == 200
     assert "Campus-Database-Universe" in resp.text
 
+
+def test_multi_statement_comment_only_and_ddl():
+    # Comment-only query must return 400
+    assert client.post("/api/query", json={"query": "-- just a comment\n/* block */"}).status_code == 400
+
+    # Multi-statement with semicolon inside string literal + final SELECT
+    multi = client.post(
+        "/api/query",
+        json={
+            "query": "INSERT INTO categories (name) VALUES ('Late;Night'); SELECT name FROM categories WHERE name = 'Late;Night';"
+        },
+    )
+    assert multi.status_code == 200
+    body = multi.json()
+    assert body["mutated"] is True
+    assert body["rows"] == [["Late;Night"]]
+
+    # DDL returns rows_affected == 0 (not -1) and dynamically appears in /api/graph
+    ddl = client.post(
+        "/api/query",
+        json={"query": "CREATE TABLE custom_study_notes (id INT PRIMARY KEY, student_id TEXT REFERENCES student(student_id), note TEXT);"},
+    )
+    assert ddl.status_code == 200
+    assert ddl.json()["rows"] == [[0]]
+    assert ddl.json()["mutated"] is True
+    graph = client.get("/api/graph").json()
+    assert any(n["id"] == "custom_study_notes" for n in graph["nodes"])
+
+    # Clean up via reset
+    assert client.post("/api/reset").status_code == 200
+    graph_after = client.get("/api/graph").json()
+    assert not any(n["id"] == "custom_study_notes" for n in graph_after["nodes"])
+
+
+def test_all_notebook_sql_cells_execute():
+    nbs = client.get("/api/notebooks").json()
+    executed = 0
+    for nb in nbs:
+        for cell in nb["cells"]:
+            if cell["isQuery"] and cell["sqlContent"]:
+                res = client.post(
+                    "/api/query",
+                    json={"query": cell["sqlContent"], "notebook": nb["name"]},
+                )
+                assert res.status_code == 200, f"{nb['name']} cell {cell['id']+1} failed: {res.text}"
+                executed += 1
+    assert executed >= 20
+
+

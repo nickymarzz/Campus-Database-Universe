@@ -93,12 +93,40 @@ LOGICAL_LINKS: List[Dict[str, str]] = [
 ]
 
 
+_ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})")
+_SLASH_DATE_RE = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})")
+
+
+def _fast_parse_ymd(date_str: str) -> Optional[Tuple[int, int, int]]:
+    s = str(date_str).strip()
+    m = _ISO_DATE_RE.match(s)
+    if m:
+        return int(m.group(1)), int(m.group(2)), int(m.group(3))
+    m2 = _SLASH_DATE_RE.match(s)
+    if m2:
+        a, b, y = int(m2.group(1)), int(m2.group(2)), int(m2.group(3))
+        if a <= 12:
+            return y, a, b
+        return y, b, a
+    return None
+
+
 def _sqlite_date_trunc(unit: str, date_str: str) -> Optional[str]:
     if not date_str:
         return None
+    u = unit.lower()
+    ymd = _fast_parse_ymd(date_str)
+    if ymd:
+        y, m, d = ymd
+        if u == "month":
+            return f"{y:04d}-{m:02d}-01"
+        if u == "year":
+            return f"{y:04d}-01-01"
+        if u == "day":
+            return f"{y:04d}-{m:02d}-{d:02d}"
+        return date_str
     try:
         dt = pd.to_datetime(date_str)
-        u = unit.lower()
         if u == "month":
             return dt.strftime("%Y-%m-01")
         if u == "year":
@@ -113,6 +141,9 @@ def _sqlite_date_trunc(unit: str, date_str: str) -> Optional[str]:
 def _sqlite_year(date_str: str) -> Optional[int]:
     if not date_str:
         return None
+    ymd = _fast_parse_ymd(date_str)
+    if ymd:
+        return ymd[0]
     try:
         return int(pd.to_datetime(date_str).year)
     except Exception:
@@ -122,10 +153,86 @@ def _sqlite_year(date_str: str) -> Optional[int]:
 def _sqlite_month(date_str: str) -> Optional[int]:
     if not date_str:
         return None
+    ymd = _fast_parse_ymd(date_str)
+    if ymd:
+        return ymd[1]
     try:
         return int(pd.to_datetime(date_str).month)
     except Exception:
         return None
+
+
+def _strip_sql_comments(sql: str) -> str:
+    no_block = re.sub(r"/\*.*?\*/", "", sql, flags=re.DOTALL)
+    no_line = re.sub(r"--[^\n]*", "", no_block)
+    return no_line.strip()
+
+
+def _split_sql_statements(sql: str) -> List[str]:
+    statements: List[str] = []
+    buf: List[str] = []
+    in_single = False
+    in_double = False
+    in_line_comment = False
+    in_block_comment = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        nxt = sql[i + 1] if i + 1 < n else ""
+        if in_line_comment:
+            buf.append(ch)
+            if ch == "\n":
+                in_line_comment = False
+        elif in_block_comment:
+            buf.append(ch)
+            if ch == "*" and nxt == "/":
+                buf.append(nxt)
+                i += 1
+                in_block_comment = False
+        elif in_single:
+            buf.append(ch)
+            if ch == "'" and nxt == "'":
+                buf.append(nxt)
+                i += 1
+            elif ch == "'":
+                in_single = False
+        elif in_double:
+            buf.append(ch)
+            if ch == '"' and nxt == '"':
+                buf.append(nxt)
+                i += 1
+            elif ch == '"':
+                in_double = False
+        else:
+            if ch == "-" and nxt == "-":
+                buf.append(ch)
+                buf.append(nxt)
+                i += 1
+                in_line_comment = True
+            elif ch == "/" and nxt == "*":
+                buf.append(ch)
+                buf.append(nxt)
+                i += 1
+                in_block_comment = True
+            elif ch == "'":
+                buf.append(ch)
+                in_single = True
+            elif ch == '"':
+                buf.append(ch)
+                in_double = True
+            elif ch == ";":
+                stmt = "".join(buf).strip()
+                if _strip_sql_comments(stmt):
+                    statements.append(stmt)
+                buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if _strip_sql_comments(tail):
+        statements.append(tail)
+    return statements
 
 
 class UniverseDatabase:
@@ -805,19 +912,42 @@ class UniverseDatabase:
                     "executionTimeMs": elapsed,
                     "touchedTables": ["orders", "category_revenue_summary"],
                     "executedSql": cleaned,
+                    "mutated": True,
                 }
 
+            statements = _split_sql_statements(cleaned)
+            if not statements:
+                raise ValueError("SQL query cannot be empty")
+
             cur = self.conn.cursor()
-            cur.execute(cleaned)
-            if cur.description:
-                columns = [d[0] for d in cur.description]
-                all_rows = cur.fetchall()
-                row_count = len(all_rows)
-                rows = [list(r) for r in all_rows[:500]]
-            else:
+            last_columns: Optional[List[str]] = None
+            last_rows: List[List[Any]] = []
+            last_row_count = 0
+            total_affected = 0
+            mutated = False
+
+            for stmt in statements:
+                cur.execute(stmt)
+                if cur.description:
+                    last_columns = [d[0] for d in cur.description]
+                    all_rows = cur.fetchall()
+                    last_row_count = len(all_rows)
+                    last_rows = [list(r) for r in all_rows[:500]]
+                else:
+                    mutated = True
+                    if cur.rowcount and cur.rowcount > 0:
+                        total_affected += cur.rowcount
+
+            if mutated:
                 self.conn.commit()
+
+            if last_columns is not None:
+                columns = last_columns
+                rows = last_rows
+                row_count = last_row_count
+            else:
                 columns = ["rows_affected"]
-                rows = [[cur.rowcount]]
+                rows = [[total_affected]]
                 row_count = 1
 
             elapsed = round((time.perf_counter() - start) * 1000.0, 2)
@@ -828,6 +958,7 @@ class UniverseDatabase:
                 "executionTimeMs": elapsed,
                 "touchedTables": self.detect_touched_tables(cleaned),
                 "executedSql": cleaned,
+                "mutated": mutated,
             }
 
     def get_student_journey(self, student_id: str) -> Dict[str, Any]:

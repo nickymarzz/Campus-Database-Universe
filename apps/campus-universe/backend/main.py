@@ -299,6 +299,9 @@ def get_notebooks() -> List[Dict[str, Any]]:
                     if source.strip().startswith("%sql"):
                         is_query = True
                         sql_content = re.sub(r"^%sql\s*", "", source).strip()
+                    elif "saveastable" in source.lower():
+                        is_query = True
+                        sql_content = source.strip()
                     elif "spark.sql(" in source:
                         is_query = True
                         m = re.search(r'spark\.sql\("""(.*)"""\)', source, re.DOTALL | re.IGNORECASE)

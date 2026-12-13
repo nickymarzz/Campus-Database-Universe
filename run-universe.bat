@@ -16,8 +16,9 @@ if not exist "apps\campus-universe\frontend\dist\index.html" (
 )
 
 echo [2/2] Starting Unified FastAPI Backend on http://127.0.0.1:8000 ...
+echo       Browser will open automatically once the 407k-row database is ready.
 echo       Press Ctrl+C to stop the server.
 echo.
-start "" http://127.0.0.1:8000
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){try{$c=New-Object Net.Sockets.TcpClient('127.0.0.1',8000);$c.Close();Start-Process 'http://127.0.0.1:8000';break}catch{Start-Sleep -Milliseconds 500}}"
 cd /d "%~dp0apps\campus-universe\backend"
 python -m uvicorn main:app --host 127.0.0.1 --port 8000

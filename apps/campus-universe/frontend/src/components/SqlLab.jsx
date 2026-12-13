@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Database, Play, RotateCcw, Sparkles, Terminal } from 'lucide-react';
 
-export default function SqlLab({ onHighlightTables }) {
+export default function SqlLab({ onHighlightTables, onDatabaseChanged }) {
   const [presets, setPresets] = useState([]);
   const [sql, setSql] = useState('');
   const [result, setResult] = useState(null);
@@ -36,6 +36,9 @@ export default function SqlLab({ onHighlightTables }) {
         setResult(null);
       } else {
         setResult(data);
+        if (data.mutated && onDatabaseChanged) {
+          onDatabaseChanged();
+        }
       }
     } catch (e) {
       setError(String(e));
@@ -47,6 +50,7 @@ export default function SqlLab({ onHighlightTables }) {
   const resetDb = async () => {
     await fetch('/api/reset', { method: 'POST' });
     setError('');
+    if (onDatabaseChanged) onDatabaseChanged();
     executeSql(sql);
   };
 

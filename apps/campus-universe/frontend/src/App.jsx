@@ -24,7 +24,7 @@ export default function App() {
   const [tablePreview, setTablePreview] = useState(null);
   const [highlightedTables, setHighlightedTables] = useState([]);
 
-  useEffect(() => {
+  const refreshGraphAndOverview = () => {
     fetch('/api/overview')
       .then((r) => r.json())
       .then(setOverview)
@@ -33,6 +33,10 @@ export default function App() {
       .then((r) => r.json())
       .then(setGraphData)
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshGraphAndOverview();
   }, []);
 
   useEffect(() => {
@@ -263,7 +267,9 @@ export default function App() {
             </>
           )}
 
-          {activeTab === 'sql' && <SqlLab onHighlightTables={handleHighlightFromSql} />}
+          {activeTab === 'sql' && (
+            <SqlLab onHighlightTables={handleHighlightFromSql} onDatabaseChanged={refreshGraphAndOverview} />
+          )}
           {activeTab === 'explorer' && <CampusExplorer />}
           {activeTab === 'databricks' && <DatabricksLab />}
 

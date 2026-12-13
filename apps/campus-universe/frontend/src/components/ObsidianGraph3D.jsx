@@ -27,8 +27,12 @@ export default function ObsidianGraph3D({
 }) {
   const containerRef = useRef(null);
   const fgRef = useRef(null);
+  const nodeCacheRef = useRef(new Map());
+  const onSelectNodeRef = useRef(onSelectNode);
+  onSelectNodeRef.current = onSelectNode;
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchMiss, setSearchMiss] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [visibleDomains, setVisibleDomains] = useState({
@@ -44,7 +48,7 @@ export default function ObsidianGraph3D({
   const filteredData = useMemo(() => {
     if (!graphData) return { nodes: [], links: [] };
     const nodes = graphData.nodes
-      .filter((n) => visibleDomains[n.domain])
+      .filter((n) => visibleDomains[n.domain] ?? true)
       .map((n) => ({ ...n }));
     const nodeIds = new Set(nodes.map((n) => n.id));
     const links = graphData.links
@@ -94,15 +98,67 @@ export default function ObsidianGraph3D({
 
   // Mount ForceGraph3D once
   useEffect(() => {
-    if (!containerRef.current) return;
+    const el = containerRef.current;
+    if (!el) return;
 
-    const fg = ForceGraph3D({ controlType: 'orbit' })(containerRef.current)
+    const fg = ForceGraph3D({ controlType: 'orbit' })(el)
       .backgroundColor('#090b11')
       .showNavInfo(false)
       .nodeRelSize(5)
       .linkOpacity(0.55)
       .linkDirectionalArrowLength(3.2)
       .linkDirectionalArrowRelPos(1)
+      .nodeThreeObject((node) => {
+        const cached = nodeCacheRef.current.get(node.id);
+        if (cached) return cached.group;
+
+        const group = new THREE.Group();
+        const baseColor = DOMAIN_COLORS[node.domain] || '#a78bfa';
+        const radius = Math.max(3.6, Math.min(8.5, 3.2 + (node.degree || 1) * 0.7));
+
+        const sphereGeo = new THREE.SphereGeometry(radius, 20, 20);
+        const sphereMat = new THREE.MeshPhongMaterial({
+          color: baseColor,
+          emissive: baseColor,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.96,
+          shininess: 80,
+        });
+        const sphereMesh = new THREE.Mesh(sphereGeo, sphereMat);
+        group.add(sphereMesh);
+
+        // 3D translucent outer glow shell visible from all camera angles
+        const haloGeo = new THREE.SphereGeometry(radius + 1.9, 18, 18);
+        const haloMat = new THREE.MeshBasicMaterial({
+          color: baseColor,
+          transparent: true,
+          opacity: 0.26,
+          depthWrite: false,
+        });
+        const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+        haloMesh.visible = false;
+        group.add(haloMesh);
+
+        const sprite = new SpriteText(node.label);
+        sprite.color = '#e2e8f0';
+        sprite.textHeight = 4.6;
+        sprite.position.set(0, -(radius + 5.2), 0);
+        sprite.borderRadius = 2;
+        group.add(sprite);
+
+        nodeCacheRef.current.set(node.id, {
+          group,
+          sphereGeo,
+          sphereMat,
+          haloGeo,
+          haloMat,
+          haloMesh,
+          sprite,
+          baseColor,
+        });
+        return group;
+      })
       .onNodeHover((node) => {
         if (containerRef.current) {
           containerRef.current.style.cursor = node ? 'pointer' : 'grab';
@@ -111,7 +167,7 @@ export default function ObsidianGraph3D({
       })
       .onNodeClick((node) => {
         if (!node) return;
-        onSelectNode(node);
+        onSelectNodeRef.current?.(node);
         const distance = 95;
         const distRatio = 1 + distance / Math.hypot(node.x || 1, node.y || 1, node.z || 1);
         fg.cameraPosition(
@@ -119,6 +175,9 @@ export default function ObsidianGraph3D({
           node,
           800
         );
+      })
+      .onBackgroundClick(() => {
+        onSelectNodeRef.current?.(null);
       });
 
     // Subtle Obsidian ambient lighting + starfield
@@ -134,84 +193,87 @@ export default function ObsidianGraph3D({
     }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
     const starMat = new THREE.PointsMaterial({ color: 0x475569, size: 1.4, transparent: true, opacity: 0.45 });
-    scene.add(new THREE.Points(starGeo, starMat));
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
 
-    fg.d3Force('charge').strength(-145);
-    fg.d3Force('link').distance((link) => (link.kind === 'bridge' ? 70 : 48));
+    fg.d3Force('charge').strength(-180);
+    fg.d3Force('link').distance((link) => (link.kind === 'bridge' ? 75 : 52));
+    fg.cameraPosition({ x: 0, y: 65, z: 275 }, { x: 0, y: 0, z: 0 }, 0);
 
     fgRef.current = fg;
 
     const handleResize = () => {
       if (containerRef.current && fgRef.current) {
-        fgRef.current.width(containerRef.current.clientWidth);
-        fgRef.current.height(containerRef.current.clientHeight);
+        const w = containerRef.current.clientWidth;
+        const h = containerRef.current.clientHeight;
+        if (w > 0 && h > 0) {
+          fgRef.current.width(w);
+          fgRef.current.height(h);
+        }
       }
     };
     handleResize();
+
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(el);
     window.addEventListener('resize', handleResize);
 
     return () => {
+      resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
+      starGeo.dispose();
+      starMat.dispose();
+      for (const entry of nodeCacheRef.current.values()) {
+        entry.sphereGeo.dispose();
+        entry.sphereMat.dispose();
+        entry.haloGeo.dispose();
+        entry.haloMat.dispose();
+      }
+      nodeCacheRef.current.clear();
       fg._destructor && fg._destructor();
       fgRef.current = null;
     };
   }, []);
 
-  // Update graph data when domain filters change
+  // Update graph data when domain filters or underlying schema change
   useEffect(() => {
     if (!fgRef.current) return;
     fgRef.current.graphData(filteredData);
   }, [filteredData]);
 
-  // Update Obsidian visual styling on hover / selection / query trace / labels
+  // Mutate cached Three.js node materials & links in-place (no geometry/texture rebuild on hover)
   useEffect(() => {
     const fg = fgRef.current;
     if (!fg) return;
 
-    fg.nodeThreeObject((node) => {
-      const group = new THREE.Group();
-      const baseColor = DOMAIN_COLORS[node.domain] || '#a78bfa';
-      const lit = isNodeHighlighted(node.id);
+    for (const [nodeId, entry] of nodeCacheRef.current.entries()) {
+      const lit = isNodeHighlighted(nodeId);
       const isPrimary =
-        node.id === selectedNode?.id || node.id === hoverNode?.id || highlightSet.has(node.id);
-      const radius = Math.max(3.6, Math.min(8.5, 3.2 + (node.degree || 1) * 0.7));
+        nodeId === selectedNode?.id || nodeId === hoverNode?.id || highlightSet.has(nodeId);
 
-      const sphereGeo = new THREE.SphereGeometry(radius, 20, 20);
-      const sphereMat = new THREE.MeshPhongMaterial({
-        color: lit ? baseColor : '#1e293b',
-        emissive: isPrimary ? baseColor : lit ? baseColor : '#0f172a',
-        emissiveIntensity: isPrimary ? 0.72 : lit ? 0.25 : 0.05,
-        transparent: true,
-        opacity: lit ? 0.96 : 0.24,
-        shininess: 80,
-      });
-      group.add(new THREE.Mesh(sphereGeo, sphereMat));
+      entry.sphereMat.color.set(lit ? entry.baseColor : '#1e293b');
+      entry.sphereMat.emissive.set(isPrimary ? entry.baseColor : lit ? entry.baseColor : '#0f172a');
+      entry.sphereMat.emissiveIntensity = isPrimary ? 0.72 : lit ? 0.25 : 0.05;
+      entry.sphereMat.opacity = lit ? 0.96 : 0.24;
 
+      entry.haloMesh.visible = isPrimary;
       if (isPrimary) {
-        const ringGeo = new THREE.RingGeometry(radius + 1.4, radius + 2.3, 32);
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: highlightSet.has(node.id) ? '#fbbf24' : baseColor,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.85,
-        });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        group.add(ring);
+        entry.haloMat.color.set(highlightSet.has(nodeId) ? '#fbbf24' : entry.baseColor);
       }
 
-      if (showLabels || isPrimary) {
-        const sprite = new SpriteText(node.label);
-        sprite.color = isPrimary ? '#ffffff' : lit ? '#cbd5e1' : 'rgba(148,163,184,0.22)';
-        sprite.textHeight = isPrimary ? 4.4 : 3.2;
-        sprite.position.set(0, -(radius + 4.4), 0);
-        sprite.backgroundColor = isPrimary ? 'rgba(15, 23, 42, 0.78)' : false;
-        sprite.padding = isPrimary ? 1.5 : 0;
-        sprite.borderRadius = 2;
-        group.add(sprite);
+      const spriteVisible = showLabels || isPrimary;
+      entry.sprite.visible = spriteVisible;
+      if (spriteVisible) {
+        const nextColor = isPrimary ? '#ffffff' : lit ? '#e2e8f0' : 'rgba(148,163,184,0.22)';
+        const nextHeight = isPrimary ? 5.8 : 4.6;
+        const nextBg = isPrimary ? 'rgba(15, 23, 42, 0.82)' : false;
+        const nextPad = isPrimary ? 1.8 : 0;
+        if (entry.sprite.color !== nextColor) entry.sprite.color = nextColor;
+        if (entry.sprite.textHeight !== nextHeight) entry.sprite.textHeight = nextHeight;
+        if (entry.sprite.backgroundColor !== nextBg) entry.sprite.backgroundColor = nextBg;
+        if (entry.sprite.padding !== nextPad) entry.sprite.padding = nextPad;
       }
-
-      return group;
-    });
+    }
 
     fg.linkColor((link) => {
       if (!isLinkHighlighted(link)) return 'rgba(71, 85, 105, 0.14)';
@@ -241,7 +303,7 @@ export default function ObsidianGraph3D({
       const t = typeof link.target === 'object' ? link.target.id : link.target;
       return `${s}.${link.fromCol} → ${t}.${link.toCol} (${link.kind})`;
     });
-  }, [activeFocusId, showLabels, highlightSet, filteredData]);
+  }, [activeFocusId, selectedNode?.id, hoverNode?.id, showLabels, highlightSet, filteredData]);
 
   // Auto-orbit animation
   useEffect(() => {
@@ -267,6 +329,7 @@ export default function ObsidianGraph3D({
     const nodes = fgRef.current.graphData().nodes;
     const match = nodes.find((n) => n.id.toLowerCase().includes(q));
     if (match) {
+      setSearchMiss(false);
       onSelectNode(match);
       const distance = 90;
       const distRatio = 1 + distance / Math.hypot(match.x || 1, match.y || 1, match.z || 1);
@@ -275,13 +338,15 @@ export default function ObsidianGraph3D({
         match,
         750
       );
+    } else {
+      setSearchMiss(true);
     }
   };
 
   const resetCamera = () => {
     if (!fgRef.current) return;
     setAutoOrbit(false);
-    fgRef.current.cameraPosition({ x: 0, y: 80, z: 265 }, { x: 0, y: 0, z: 0 }, 750);
+    fgRef.current.cameraPosition({ x: 0, y: 65, z: 275 }, { x: 0, y: 0, z: 0 }, 750);
   };
 
   const toggleDomain = (key) => {
@@ -292,13 +357,20 @@ export default function ObsidianGraph3D({
     <div className="graph-stage">
       <div className="graph-hud-top">
         <div className="hud-group">
-          <form className="hud-search" onSubmit={handleSearchSubmit}>
-            <Search size={14} color="#94a3b8" />
+          <form
+            className="hud-search"
+            style={searchMiss ? { borderColor: 'rgba(239, 68, 68, 0.7)' } : undefined}
+            onSubmit={handleSearchSubmit}
+          >
+            <Search size={14} color={searchMiss ? '#f87171' : '#94a3b8'} />
             <input
               type="text"
               placeholder="Jump to table (e.g. student, recipes, orders)..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                if (searchMiss) setSearchMiss(false);
+              }}
             />
           </form>
 

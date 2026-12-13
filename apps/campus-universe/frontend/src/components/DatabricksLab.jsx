@@ -137,10 +137,9 @@ export default function DatabricksLab() {
             ))}
           </div>
 
-          <div style={{ maxHeight: 340, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {selectedNb?.cells
               .filter((c) => c.source.trim().length > 0)
-              .slice(0, 20)
               .map((cell) => (
                 <div
                   key={cell.id}
@@ -172,9 +171,11 @@ export default function DatabricksLab() {
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word',
                       fontFamily: 'Consolas, monospace',
+                      maxHeight: 200,
+                      overflowY: 'auto',
                     }}
                   >
-                    {cell.source.slice(0, 420)}
+                    {cell.source}
                   </pre>
                 </div>
               ))}
