@@ -23,8 +23,8 @@ All contributors are expected to uphold the [Code of Conduct](CODE_OF_CONDUCT.md
 
 - Fork the repository and create a branch from `main` (e.g., `feat/sql-export` or `fix/graph-highlight`).
 - Follow the repository layout:
-  - Unified API & tests: `apps/campus-universe/backend/`
-  - Unified React + 3D Graph UI: `apps/campus-universe/frontend/`
+  - Unified API & tests: `app/backend/`
+  - Unified React + 3D Graph UI: `app/frontend/`
   - Preserved original course repositories: `projects/uni-db/`, `projects/recipe-db/`, `projects/databricks/`
 - Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) under 50 characters in imperative mood.
 - Fill out the **Pull Request Template** when opening your PR.
@@ -41,7 +41,7 @@ All contributors are expected to uphold the [Code of Conduct](CODE_OF_CONDUCT.md
 2. Build and lint the unified frontend:
 
    ```bash
-   cd apps/campus-universe/frontend
+   cd app/frontend
    npm install
    npm run lint
    npm run build

@@ -7,9 +7,9 @@ echo.
 
 cd /d "%~dp0"
 
-if not exist "apps\campus-universe\frontend\dist\index.html" (
+if not exist "app\frontend\dist\index.html" (
     echo [1/2] Building React + Three.js 3D Frontend...
-    pushd "apps\campus-universe\frontend"
+    pushd "app\frontend"
     if not exist "node_modules" call npm install
     call npm run build
     popd
@@ -20,5 +20,5 @@ echo       Browser will open automatically once the 407k-row database is ready.
 echo       Press Ctrl+C to stop the server.
 echo.
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 60;$i++){try{$c=New-Object Net.Sockets.TcpClient('127.0.0.1',8000);$c.Close();Start-Process 'http://127.0.0.1:8000';break}catch{Start-Sleep -Milliseconds 500}}"
-cd /d "%~dp0apps\campus-universe\backend"
+cd /d "%~dp0app\backend"
 python -m uvicorn main:app --host 127.0.0.1 --port 8000

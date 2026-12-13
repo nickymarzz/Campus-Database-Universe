@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DATABRICKS_DIR = os.path.join(REPO_ROOT, "projects", "databricks")
 DATA_DIR = os.path.join(DATABRICKS_DIR, "data")
 NOTEBOOKS_DIR = os.path.join(DATABRICKS_DIR, "notebooks")

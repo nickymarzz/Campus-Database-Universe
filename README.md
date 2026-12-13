@@ -61,8 +61,8 @@ graph LR
 
 | Path | Origin | Contents |
 |---|---|---|
-| `apps/campus-universe/backend/` | New Unified API | FastAPI + SQLite 30-table interconnected database, Spark SQL compatibility layer, graph introspection API, Student 360° API, Sejong NLP & Jupyter Notebook API, pytest suite. |
-| `apps/campus-universe/frontend/` | New Unified Web App | React + Vite + `3d-force-graph` / Three.js Obsidian-style 3D database graph, Cross-Domain SQL Lab, Student 360° Journey Explorer, Databricks Notebook & NLP Dashboard. |
+| `app/backend/` | New Unified API | FastAPI + SQLite 30-table interconnected database, Spark SQL compatibility layer, graph introspection API, Student 360° API, Sejong NLP & Jupyter Notebook API, pytest suite. |
+| `app/frontend/` | New Unified Web App | React + Vite + `3d-force-graph` / Three.js Obsidian-style 3D database graph, Cross-Domain SQL Lab, Student 360° Journey Explorer, Databricks Notebook & NLP Dashboard. |
 | `projects/uni-db/` | `nickymarzz/UniDB-Database-Project` | Full original UniDB T-SQL scripts (`Uni_DB.sql`), Express MSSQL backend, React frontend, and git commit history. |
 | `projects/recipe-db/` | `nickymarzz/WorldPlate-Recipe-App-Database` | Full original WorldPlate Recipe DB T-SQL scripts (`query_2nd.sql`), Express MSSQL backend, React frontend, and git commit history. |
 | `projects/databricks/` | `nickymarzz/databricksproject` | Full original PySpark/Spark SQL notebooks (`*.ipynb`), retail & Sejong University datasets (`data/`), FastAPI webapp, and git commit history. |
@@ -82,7 +82,7 @@ Double-click `run-universe.bat` (or run it from terminal) to start the unified s
 ### Manual Run
 ```bash
 # 1. Build frontend
-cd apps/campus-universe/frontend
+cd app/frontend
 npm install
 npm run build
 
@@ -94,6 +94,6 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
 ### Run Automated Tests
 ```bash
-cd apps/campus-universe/backend
+cd app/backend
 python -m pytest -v
 ```

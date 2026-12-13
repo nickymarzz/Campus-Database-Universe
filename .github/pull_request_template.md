@@ -17,13 +17,13 @@ Why is this change required? What problem does it solve? Link any related issues
 
 Describe the checks you ran to verify your changes:
 
-- [ ] Backend tests pass (`cd apps/campus-universe/backend && python -m pytest -v`)
-- [ ] Frontend lint passes (`cd apps/campus-universe/frontend && npm run lint`)
-- [ ] Frontend builds cleanly (`cd apps/campus-universe/frontend && npm run build`)
+- [ ] Backend tests pass (`cd app/backend && python -m pytest -v`)
+- [ ] Frontend lint passes (`cd app/frontend && npm run lint`)
+- [ ] Frontend builds cleanly (`cd app/frontend && npm run build`)
 - [ ] Verified in browser with no console errors
 
 ## Checklist
 
-- [ ] Changes follow the repository layout (`apps/campus-universe/` vs `projects/`).
+- [ ] Changes follow the repository layout (`app/` vs `projects/`).
 - [ ] Commit messages follow Conventional Commits under 50 characters.
 - [ ] Documentation (`README.md` or comments) updated if needed.
