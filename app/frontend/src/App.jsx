@@ -5,8 +5,10 @@ import {
   GraduationCap,
   KeyRound,
   LayoutGrid,
+  Moon,
   Network,
   Sparkles,
+  Sun,
   Terminal,
   X,
 } from 'lucide-react';
@@ -42,8 +44,22 @@ function getInventoryCode(node, index) {
   return `${prefix}${String(index + 1).padStart(4, '0')}`;
 }
 
+function getResolvedTheme() {
+  try {
+    const stored = localStorage.getItem('color-scheme');
+    if (stored === 'dark' || stored === 'light') return stored;
+  } catch {
+    // ignore storage access errors
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('graph');
+  const [theme, setTheme] = useState(getResolvedTheme);
   const [catalogMode, setCatalogMode] = useState('raster');
   const [catalogDomain, setCatalogDomain] = useState('all');
   const [overview, setOverview] = useState(null);
@@ -68,6 +84,46 @@ export default function App() {
   useEffect(() => {
     refreshGraphAndOverview();
   }, [refreshGraphAndOverview]);
+
+  useEffect(() => {
+    const syncTheme = () => {
+      const resolved = getResolvedTheme();
+      setTheme(resolved);
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) {
+        try {
+          meta.content = localStorage.getItem('color-scheme') ?? 'light dark';
+        } catch {
+          meta.content = resolved;
+        }
+      }
+    };
+    window.addEventListener('storage', syncTheme);
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    mq?.addEventListener?.('change', syncTheme);
+    return () => {
+      window.removeEventListener('storage', syncTheme);
+      mq?.removeEventListener?.('change', syncTheme);
+    };
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    const systemPref = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const meta = document.querySelector('meta[name="color-scheme"]');
+    try {
+      if (next === systemPref) {
+        localStorage.removeItem('color-scheme');
+        if (meta) meta.content = 'light dark';
+      } else {
+        localStorage.setItem('color-scheme', next);
+        if (meta) meta.content = next;
+      }
+    } catch {
+      if (meta) meta.content = next;
+    }
+    setTheme(next);
+  };
 
   const handleSelectNode = useCallback((node) => {
     setSelectedNode(node);
@@ -226,6 +282,15 @@ export default function App() {
           <span className="stat-chip">
             Rows: <strong>{overview ? overview.totalRows.toLocaleString() : '—'}</strong>
           </span>
+          <button
+            className="hud-btn"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            {theme === 'dark' ? 'Light' : 'Dark'}
+          </button>
         </div>
       </header>
 
