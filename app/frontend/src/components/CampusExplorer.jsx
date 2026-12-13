@@ -26,169 +26,184 @@ export default function CampusExplorer() {
 
   return (
     <div className="scroll-view">
-      <div className="card">
-        <div className="card-title">
-          <GraduationCap size={17} color="#818cf8" />
-          Student 360° Campus Ecosystem Explorer
+      <section className="card">
+        <div className="panel-header">
+          <div className="card-title">
+            <GraduationCap size={15} />
+            Student 360° Campus Ecosystem Ledger
+          </div>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{students.length} ENROLLED PROFILES</span>
         </div>
-        <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 14 }}>
-          Select any University student to trace their live interconnected records across{' '}
-          <strong style={{ color: '#a5b4fc' }}>UniDB (Academics)</strong>,{' '}
-          <strong style={{ color: '#6ee7b7' }}>WorldPlate (Cafeteria)</strong>, and{' '}
-          <strong style={{ color: '#7dd3fc' }}>Databricks (Campus Store)</strong>.
-        </p>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {students.map((s) => (
-            <button
-              key={s.student_id}
-              className={`hud-btn ${selectedId === s.student_id ? 'active' : ''}`}
-              onClick={() => setSelectedId(s.student_id)}
-            >
-              <strong>{s.name}</strong>
-              <span style={{ color: 'var(--text-muted)' }}>· {s.dept_name}</span>
-            </button>
-          ))}
+        <div className="card-body">
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 14 }}>
+            Select any University student to trace interconnected records across <strong>UniDB (Academics)</strong>,{' '}
+            <strong>WorldPlate (Cafeteria)</strong>, and <strong>Databricks (Campus Store)</strong>.
+          </p>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {students.map((s) => (
+              <button
+                key={s.student_id}
+                className={`hud-btn ${selectedId === s.student_id ? 'active' : ''}`}
+                onClick={() => setSelectedId(s.student_id)}
+              >
+                <span>{s.name}</span>
+                <span style={{ opacity: 0.7 }}>· {s.dept_name}</span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </section>
 
       {journey && (
         <div className="grid-3">
-          {/* Domain 1: UniDB */}
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div className="card-title" style={{ marginBottom: 0 }}>
-                <BookOpen size={16} color="#818cf8" /> Academic Core
+          <section className="card">
+            <div className="panel-header">
+              <div className="card-title">
+                <BookOpen size={14} /> Academic Core
               </div>
               <span className="badge badge-academic">UniDB</span>
             </div>
-            <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: 12 }}>
-              <div>
-                <strong style={{ color: '#fff' }}>{journey.student.name}</strong> (ID: {journey.student.student_id})
+            <div className="card-body">
+              <div className="ledger-grid" style={{ marginBottom: 14 }}>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Student</div>
+                  <div className="ledger-value">{journey.student.name} ({journey.student.student_id})</div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Department</div>
+                  <div className="ledger-value">{journey.student.dept_name}</div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Credits</div>
+                  <div className="ledger-value">{journey.student.tot_cred}</div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Advisor</div>
+                  <div className="ledger-value">{journey.student.advisor_name || 'Unassigned'}</div>
+                </div>
               </div>
-              <div>
-                Department: <strong style={{ color: '#fff' }}>{journey.student.dept_name}</strong> ({journey.student.dept_building} Hall)
-              </div>
-              <div>
-                Credits Earned: <strong style={{ color: '#fff' }}>{journey.student.tot_cred}</strong> · Advisor:{' '}
-                <strong style={{ color: '#fff' }}>{journey.student.advisor_name || 'Unassigned'}</strong>
-              </div>
-            </div>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Course</th>
-                    <th>Title</th>
-                    <th>Grade</th>
-                    <th>Room</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {journey.courses.map((c, idx) => (
-                    <tr key={idx}>
-                      <td>{c.course_id}</td>
-                      <td>{c.title}</td>
-                      <td>{c.grade}</td>
-                      <td>
-                        {c.building} {c.room_number}
-                      </td>
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Student courses">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Course</th>
+                      <th scope="col">Title</th>
+                      <th scope="col">Grade</th>
+                      <th scope="col">Room</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {journey.courses.map((c, idx) => (
+                      <tr key={idx}>
+                        <td>{c.course_id}</td>
+                        <td>{c.title}</td>
+                        <td><strong>{c.grade}</strong></td>
+                        <td>{c.building} {c.room_number}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Domain 2: WorldPlate Cafeteria */}
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div className="card-title" style={{ marginBottom: 0 }}>
-                <Utensils size={16} color="#34d399" /> Campus Cafeteria
+          <section className="card">
+            <div className="panel-header">
+              <div className="card-title">
+                <Utensils size={14} /> Campus Cafeteria
               </div>
               <span className="badge badge-cafeteria">WorldPlate</span>
             </div>
-            {journey.dinerProfile && (
-              <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: 12 }}>
-                <div>
-                  Culinary Handle: <strong style={{ color: '#6ee7b7' }}>@{journey.dinerProfile.username}</strong>
+            <div className="card-body">
+              {journey.dinerProfile && (
+                <div className="ledger-grid" style={{ marginBottom: 14 }}>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Culinary Handle</div>
+                    <div className="ledger-value">@{journey.dinerProfile.username}</div>
+                  </div>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Meal Plan</div>
+                    <div className="ledger-value">{journey.dinerProfile.meal_plan}</div>
+                  </div>
+                  <div className="ledger-cell" style={{ gridColumn: 'span 2' }}>
+                    <div className="ledger-label">Favorite Hall</div>
+                    <div className="ledger-value">{journey.dinerProfile.favorite_building}</div>
+                  </div>
                 </div>
-                <div>
-                  Meal Plan: <strong style={{ color: '#fff' }}>{journey.dinerProfile.meal_plan}</strong>
-                </div>
-                <div>
-                  Favorite Hall: <strong style={{ color: '#fff' }}>{journey.dinerProfile.favorite_building}</strong>
-                </div>
-              </div>
-            )}
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Recipe</th>
-                    <th>Period</th>
-                    <th>KRW</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {journey.cafeteriaMeals.map((m) => (
-                    <tr key={m.meal_log_id}>
-                      <td>{m.title}</td>
-                      <td>{m.meal_period}</td>
-                      <td>₩{Number(m.price_krw).toLocaleString()}</td>
+              )}
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Cafeteria meals">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Recipe</th>
+                      <th scope="col">Period</th>
+                      <th scope="col">KRW</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {journey.cafeteriaMeals.map((m) => (
+                      <tr key={m.meal_log_id}>
+                        <td>{m.title}</td>
+                        <td>{m.meal_period}</td>
+                        <td>₩{Number(m.price_krw).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* Domain 3: Databricks Campus Store */}
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div className="card-title" style={{ marginBottom: 0 }}>
-                <ShoppingBag size={16} color="#38bdf8" /> Campus Store Lakehouse
+          <section className="card">
+            <div className="panel-header">
+              <div className="card-title">
+                <ShoppingBag size={14} /> Campus Store Lakehouse
               </div>
               <span className="badge badge-databricks">Databricks</span>
             </div>
-            {journey.storeProfile && (
-              <div style={{ fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)', marginBottom: 12 }}>
-                <div>
-                  Customer ID: <strong style={{ color: '#7dd3fc' }}>{journey.storeProfile.customer_id}</strong> (
-                  {journey.storeProfile.home_city})
+            <div className="card-body">
+              {journey.storeProfile && (
+                <div className="ledger-grid" style={{ marginBottom: 14 }}>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Customer ID</div>
+                    <div className="ledger-value">
+                      {journey.storeProfile.customer_id} ({journey.storeProfile.home_city})
+                    </div>
+                  </div>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Campus Tier</div>
+                    <div className="ledger-value">{journey.storeProfile.campus_card_tier}</div>
+                  </div>
+                  <div className="ledger-cell" style={{ gridColumn: 'span 2' }}>
+                    <div className="ledger-label">Net Store Spend</div>
+                    <div className="ledger-value">₩{Number(journey.totalStoreSpendKrw).toLocaleString()}</div>
+                  </div>
                 </div>
-                <div>
-                  Campus Tier: <strong style={{ color: '#fff' }}>{journey.storeProfile.campus_card_tier}</strong>
-                </div>
-                <div>
-                  Net Store Spend:{' '}
-                  <strong style={{ color: '#fbbf24' }}>
-                    ₩{Number(journey.totalStoreSpendKrw).toLocaleString()}
-                  </strong>
-                </div>
-              </div>
-            )}
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th>KRW</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {journey.storeOrders.slice(0, 8).map((o, idx) => (
-                    <tr key={idx}>
-                      <td>{o.product_name}</td>
-                      <td>{o.category}</td>
-                      <td>₩{Number(o.sales_amount_krw).toLocaleString()}</td>
+              )}
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Store orders">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Product</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">KRW</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {journey.storeOrders.slice(0, 8).map((o, idx) => (
+                      <tr key={idx}>
+                        <td>{o.product_name}</td>
+                        <td>{o.category}</td>
+                        <td>₩{Number(o.sales_amount_krw).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </section>
         </div>
       )}
     </div>

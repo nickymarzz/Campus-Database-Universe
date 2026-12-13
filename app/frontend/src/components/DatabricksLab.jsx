@@ -52,13 +52,12 @@ export default function DatabricksLab() {
   return (
     <div className="scroll-view">
       <div className="grid-2">
-        {/* Sejong University NLP Corpus */}
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div className="card-title" style={{ marginBottom: 0 }}>
-              <FileText size={16} color="#38bdf8" /> Sejong University NLP Corpus
+        <section className="card">
+          <div className="panel-header">
+            <div className="card-title">
+              <FileText size={14} /> Sejong University NLP Corpus
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, paddingBlock: 6 }}>
               <button
                 className={`hud-btn ${nlpFile === 'sejong' ? 'active' : ''}`}
                 onClick={() => setNlpFile('sejong')}
@@ -77,147 +76,143 @@ export default function DatabricksLab() {
                 download
                 style={{ textDecoration: 'none' }}
               >
-                <Download size={13} /> CSV
+                <Download size={12} /> CSV
               </a>
             </div>
           </div>
 
-          {nlpData && (
-            <>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14, fontSize: 12 }}>
-                <span className="stat-chip">
-                  Words: <strong>{nlpData.totalWords.toLocaleString()}</strong>
-                </span>
-                <span className="stat-chip">
-                  Sentences: <strong>{nlpData.totalSentences}</strong>
-                </span>
-                <span className="stat-chip">
-                  &quot;Sejong&quot; Mentions: <strong>{nlpData.sejongSentencesCount}</strong>
-                </span>
-              </div>
-
-              <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 8 }}>
-                  Top Keywords (Spark NLP Pipeline)
+          <div className="card-body">
+            {nlpData && (
+              <>
+                <div className="ledger-grid" style={{ marginBottom: 14 }}>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Total Words</div>
+                    <div className="ledger-value">{nlpData.totalWords.toLocaleString()}</div>
+                  </div>
+                  <div className="ledger-cell">
+                    <div className="ledger-label">Sentences</div>
+                    <div className="ledger-value">{nlpData.totalSentences}</div>
+                  </div>
+                  <div className="ledger-cell" style={{ gridColumn: 'span 2' }}>
+                    <div className="ledger-label">&quot;Sejong&quot; Mentions</div>
+                    <div className="ledger-value">{nlpData.sejongSentencesCount} sentences</div>
+                  </div>
                 </div>
-                {nlpData.wordFrequencies.slice(0, 12).map((w) => (
-                  <div key={w.word} className="bar-row">
-                    <span style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {w.word}
-                    </span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${(w.count / maxWordCount) * 100}%` }} />
-                    </div>
-                    <span style={{ textAlign: 'right', color: '#7dd3fc' }}>{w.count}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
 
-        {/* Databricks Notebooks */}
-        <div className="card">
-          <div className="card-title">
-            <FileCode2 size={16} color="#38bdf8" /> Preserved Databricks Notebooks ({notebooks.length})
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-            {notebooks.map((nb) => (
-              <button
-                key={nb.name}
-                className={`hud-btn ${selectedNb?.name === nb.name ? 'active' : ''}`}
-                onClick={() => {
-                  setSelectedNb(nb);
-                  setCellResult(null);
-                  setCellError('');
-                }}
-              >
-                {nb.name} ({nb.cellCount})
-              </button>
-            ))}
-          </div>
-
-          <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {selectedNb?.cells
-              .filter((c) => c.source.trim().length > 0)
-              .map((cell) => (
-                <div
-                  key={cell.id}
-                  style={{
-                    background: '#0b0e17',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 8,
-                    padding: '9px 11px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                      Cell #{cell.id + 1} · {cell.type}
-                    </span>
-                    {cell.isQuery && cell.sqlContent && (
-                      <button
-                        className="btn-primary"
-                        style={{ padding: '4px 9px', fontSize: 11 }}
-                        onClick={() => runCellSql(cell.sqlContent)}
-                      >
-                        <Play size={11} /> Run SQL
-                      </button>
-                    )}
-                  </div>
-                  <pre
+                <div>
+                  <div
                     style={{
-                      fontSize: 11.5,
-                      color: '#cbd5e1',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      fontFamily: 'Consolas, monospace',
-                      maxHeight: 200,
-                      overflowY: 'auto',
+                      fontSize: 10,
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                      color: 'var(--text-muted)',
+                      marginBottom: 8,
                     }}
                   >
-                    {cell.source}
-                  </pre>
+                    Top Keywords (Spark NLP Pipeline)
+                  </div>
+                  {nlpData.wordFrequencies.slice(0, 12).map((w) => (
+                    <div key={w.word} className="bar-row">
+                      <span style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {w.word}
+                      </span>
+                      <div className="bar-track">
+                        <div className="bar-fill" style={{ width: `${(w.count / maxWordCount) * 100}%` }} />
+                      </div>
+                      <span style={{ textAlign: 'right', fontWeight: 600 }}>{w.count}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </>
+            )}
           </div>
-        </div>
+        </section>
+
+        <section className="card">
+          <div className="panel-header">
+            <div className="card-title">
+              <FileCode2 size={14} /> Preserved Databricks Notebooks ({notebooks.length})
+            </div>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>INLINE SPARK SQL</span>
+          </div>
+
+          <div className="card-body">
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+              {notebooks.map((nb) => (
+                <button
+                  key={nb.name}
+                  className={`hud-btn ${selectedNb?.name === nb.name ? 'active' : ''}`}
+                  onClick={() => {
+                    setSelectedNb(nb);
+                    setCellResult(null);
+                    setCellError('');
+                  }}
+                >
+                  {nb.name} ({nb.cellCount})
+                </button>
+              ))}
+            </div>
+
+            <div style={{ maxBlockSize: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {selectedNb?.cells
+                .filter((c) => c.source.trim().length > 0)
+                .map((cell) => (
+                  <div key={cell.id} className="code-cell">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <span style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Cell #{cell.id + 1} · {cell.type}
+                      </span>
+                      {cell.isQuery && cell.sqlContent && (
+                        <button
+                          className="btn-primary"
+                          style={{ padding: '4px 9px', fontSize: 10.5 }}
+                          onClick={() => runCellSql(cell.sqlContent)}
+                        >
+                          <Play size={10} /> Run SQL
+                        </button>
+                      )}
+                    </div>
+                    <pre>{cell.source}</pre>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </section>
       </div>
 
-      {cellError && (
-        <div
-          className="card"
-          style={{ borderColor: 'rgba(239,68,68,0.45)', color: '#fca5a5', fontSize: 12.5 }}
-        >
-          {cellError}
-        </div>
-      )}
+      {cellError && <div className="error-box">{cellError}</div>}
 
       {cellResult && (
-        <div className="card">
-          <div className="card-title">
-            Notebook SQL Output ({cellResult.rowCount} rows · {cellResult.executionTimeMs} ms)
+        <section className="card">
+          <div className="panel-header">
+            <div className="card-title">
+              Notebook SQL Output ({cellResult.rowCount} rows · {cellResult.executionTimeMs} ms)
+            </div>
           </div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  {cellResult.columns.map((c) => (
-                    <th key={c}>{c}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {cellResult.rows.slice(0, 40).map((r, i) => (
-                  <tr key={i}>
-                    {r.map((v, j) => (
-                      <td key={j}>{v === null ? 'NULL' : String(v)}</td>
+          <div className="card-body">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Notebook SQL output">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {cellResult.columns.map((c) => (
+                      <th key={c} scope="col">{c}</th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {cellResult.rows.slice(0, 40).map((r, i) => (
+                    <tr key={i}>
+                      {r.map((v, j) => (
+                        <td key={j}>{v === null ? 'NULL' : String(v)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
