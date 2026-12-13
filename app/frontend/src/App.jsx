@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Database,
-  FolderGit2,
   GitBranch,
   GraduationCap,
   KeyRound,
@@ -36,7 +35,6 @@ const TAB_TITLES = {
   sql: 'CROSS-DOMAIN SQL LAB',
   explorer: 'STUDENT 360° LEDGER',
   databricks: 'DATABRICKS & NLP',
-  archive: 'MIGRATED ARCHIVES',
 };
 
 function getInventoryCode(node, index) {
@@ -208,15 +206,6 @@ export default function App() {
             aria-current={activeTab === 'databricks' ? 'page' : undefined}
           >
             <Sparkles size={18} strokeWidth={1.6} />
-          </button>
-          <button
-            className={`rail-btn ${activeTab === 'archive' ? 'active' : ''}`}
-            onClick={() => switchTab('archive')}
-            title="Migrated Archives"
-            aria-label="Migrated Archives"
-            aria-current={activeTab === 'archive' ? 'page' : undefined}
-          >
-            <FolderGit2 size={18} strokeWidth={1.6} />
           </button>
         </nav>
       </aside>
@@ -496,54 +485,6 @@ export default function App() {
         )}
         {activeTab === 'explorer' && <CampusExplorer />}
         {activeTab === 'databricks' && <DatabricksLab />}
-
-        {activeTab === 'archive' && (
-          <div className="scroll-view">
-            <section className="card">
-              <div className="panel-header">
-                <div className="card-title">
-                  <FolderGit2 size={15} /> Unified Monorepo &amp; Preserved Git Histories
-                </div>
-                <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>3 MERGED REPOSITORIES</span>
-              </div>
-              <div className="card-body">
-                <p style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-                  All three original database course repositories were migrated via <code>git subtree</code> into{' '}
-                  <code>Campus-Database-Universe/projects/</code> with full commit histories intact, and unified into{' '}
-                  <code>app/</code>.
-                </p>
-              </div>
-            </section>
-
-            <div className="grid-3">
-              {overview?.projects?.map((proj) => (
-                <section key={proj.id} className="card">
-                  <div className="panel-header">
-                    <strong style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                      {proj.name}
-                    </strong>
-                    <span className={`badge badge-${proj.domain}`}>{proj.tables} tables</span>
-                  </div>
-                  <div className="card-body">
-                    <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12, lineHeight: 1.55 }}>
-                      {proj.summary}
-                    </p>
-                    <div className="ledger-grid">
-                      <div className="ledger-cell">
-                        <div className="ledger-label">Local Path</div>
-                        <div style={{ fontSize: 11.5 }}><code>{proj.path}</code></div>
-                      </div>
-                      <div className="ledger-cell">
-                        <div className="ledger-label">Source Repo</div>
-                        <div style={{ fontSize: 11.5, wordBreak: 'break-all' }}><code>{proj.originalRepo}</code></div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              ))}
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );
