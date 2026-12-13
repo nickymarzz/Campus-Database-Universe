@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, FileCode2, FileText, Play } from 'lucide-react';
 
 export default function DatabricksLab() {
@@ -92,7 +92,7 @@ export default function DatabricksLab() {
                   Sentences: <strong>{nlpData.totalSentences}</strong>
                 </span>
                 <span className="stat-chip">
-                  "Sejong" Mentions: <strong>{nlpData.sejongSentencesCount}</strong>
+                  &quot;Sejong&quot; Mentions: <strong>{nlpData.sejongSentencesCount}</strong>
                 </span>
               </div>
 

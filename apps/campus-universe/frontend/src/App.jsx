@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Database,
   FolderGit2,
@@ -23,8 +23,9 @@ export default function App() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [tablePreview, setTablePreview] = useState(null);
   const [highlightedTables, setHighlightedTables] = useState([]);
+  const [pendingSql, setPendingSql] = useState('');
 
-  const refreshGraphAndOverview = () => {
+  const refreshGraphAndOverview = useCallback(() => {
     fetch('/api/overview')
       .then((r) => r.json())
       .then(setOverview)
@@ -33,26 +34,52 @@ export default function App() {
       .then((r) => r.json())
       .then(setGraphData)
       .catch(() => {});
-  };
+  }, []);
 
   useEffect(() => {
     refreshGraphAndOverview();
+  }, [refreshGraphAndOverview]);
+
+  const handleSelectNode = useCallback((node) => {
+    setSelectedNode(node);
+    if (!node?.id) {
+      setTablePreview(null);
+    }
   }, []);
 
   useEffect(() => {
     if (!selectedNode?.id) {
-      setTablePreview(null);
       return;
     }
+    let cancelled = false;
     fetch(`/api/tables/${selectedNode.id}?limit=15`)
       .then((r) => r.json())
-      .then(setTablePreview)
-      .catch(() => setTablePreview(null));
+      .then((data) => {
+        if (!cancelled) setTablePreview(data);
+      })
+      .catch(() => {
+        if (!cancelled) setTablePreview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedNode]);
+
+  const switchTab = (tab) => {
+    setPendingSql('');
+    setActiveTab(tab);
+  };
 
   const handleHighlightFromSql = (tables) => {
     setHighlightedTables(tables);
+    setPendingSql('');
     setActiveTab('graph');
+  };
+
+  const handleQueryTableInSqlLab = (tableId) => {
+    if (!tableId) return;
+    setPendingSql(`SELECT * FROM ${tableId} LIMIT 50;`);
+    setActiveTab('sql');
   };
 
   return (
@@ -71,35 +98,35 @@ export default function App() {
         <nav className="nav-list">
           <button
             className={`nav-btn ${activeTab === 'graph' ? 'active' : ''}`}
-            onClick={() => setActiveTab('graph')}
+            onClick={() => switchTab('graph')}
           >
             <Network size={16} />
             3D Obsidian Graph
           </button>
           <button
             className={`nav-btn ${activeTab === 'sql' ? 'active' : ''}`}
-            onClick={() => setActiveTab('sql')}
+            onClick={() => switchTab('sql')}
           >
             <Terminal size={16} />
             Cross-Domain SQL Lab
           </button>
           <button
             className={`nav-btn ${activeTab === 'explorer' ? 'active' : ''}`}
-            onClick={() => setActiveTab('explorer')}
+            onClick={() => switchTab('explorer')}
           >
             <GraduationCap size={16} />
             Student 360° Journey
           </button>
           <button
             className={`nav-btn ${activeTab === 'databricks' ? 'active' : ''}`}
-            onClick={() => setActiveTab('databricks')}
+            onClick={() => switchTab('databricks')}
           >
             <Sparkles size={16} />
             Databricks & NLP
           </button>
           <button
             className={`nav-btn ${activeTab === 'archive' ? 'active' : ''}`}
-            onClick={() => setActiveTab('archive')}
+            onClick={() => switchTab('archive')}
           >
             <FolderGit2 size={16} />
             Migrated Projects
@@ -166,7 +193,7 @@ export default function App() {
               <ObsidianGraph3D
                 graphData={graphData}
                 selectedNode={selectedNode}
-                onSelectNode={setSelectedNode}
+                onSelectNode={handleSelectNode}
                 highlightedTables={highlightedTables}
                 onClearHighlight={() => setHighlightedTables([])}
               />
@@ -186,7 +213,7 @@ export default function App() {
                     <button
                       className="hud-btn"
                       style={{ padding: 6 }}
-                      onClick={() => setSelectedNode(null)}
+                      onClick={() => handleSelectNode(null)}
                       title="Close inspector"
                     >
                       <X size={14} />
@@ -205,6 +232,16 @@ export default function App() {
                         Links: <strong>{selectedNode.degree}</strong>
                       </span>
                     </div>
+
+                    <button
+                      className="btn-primary"
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      onClick={() => handleQueryTableInSqlLab(selectedNode.id)}
+                      title={`Open ${selectedNode.id} in Cross-Domain SQL Lab`}
+                    >
+                      <Terminal size={14} />
+                      Query in SQL Lab
+                    </button>
 
                     <div>
                       <div style={{ fontSize: 11, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 6 }}>
@@ -268,7 +305,11 @@ export default function App() {
           )}
 
           {activeTab === 'sql' && (
-            <SqlLab onHighlightTables={handleHighlightFromSql} onDatabaseChanged={refreshGraphAndOverview} />
+            <SqlLab
+              initialSql={pendingSql}
+              onHighlightTables={handleHighlightFromSql}
+              onDatabaseChanged={refreshGraphAndOverview}
+            />
           )}
           {activeTab === 'explorer' && <CampusExplorer />}
           {activeTab === 'databricks' && <DatabricksLab />}

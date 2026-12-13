@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, GraduationCap, ShoppingBag, Utensils } from 'lucide-react';
 
 export default function CampusExplorer() {

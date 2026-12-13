@@ -1,51 +1,84 @@
-import React, { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Clock, Database, Play, RotateCcw, Sparkles, Terminal } from 'lucide-react';
 
-export default function SqlLab({ onHighlightTables, onDatabaseChanged }) {
+export default function SqlLab({ initialSql = '', onHighlightTables, onDatabaseChanged }) {
   const [presets, setPresets] = useState([]);
-  const [sql, setSql] = useState('');
+  const [sql, setSql] = useState(initialSql);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
+
+  const executeSql = useCallback(
+    async (queryText) => {
+      if (!queryText || !queryText.trim()) return;
+      setRunning(true);
+      setError('');
+      try {
+        const res = await fetch('/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: queryText }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.detail || 'Query failed');
+          setResult(null);
+        } else {
+          setResult(data);
+          if (data.mutated && onDatabaseChanged) {
+            onDatabaseChanged();
+          }
+        }
+      } catch (e) {
+        setError(String(e));
+      } finally {
+        setRunning(false);
+      }
+    },
+    [onDatabaseChanged]
+  );
 
   useEffect(() => {
     fetch('/api/presets')
       .then((r) => r.json())
       .then((data) => {
         setPresets(data);
-        if (data.length > 0 && !sql) {
-          setSql(data[0].sql);
+        if (data.length > 0 && !initialSql) {
+          setSql((current) => current || data[0].sql);
         }
       })
       .catch(() => {});
-  }, []);
+  }, [initialSql]);
 
-  const executeSql = async (queryText = sql) => {
-    if (!queryText.trim()) return;
-    setRunning(true);
-    setError('');
-    try {
-      const res = await fetch('/api/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: queryText }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.detail || 'Query failed');
-        setResult(null);
-      } else {
-        setResult(data);
-        if (data.mutated && onDatabaseChanged) {
-          onDatabaseChanged();
+  useEffect(() => {
+    if (!initialSql) return;
+    let cancelled = false;
+    fetch('/api/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: initialSql }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setError(data.detail || 'Query failed');
+          setResult(null);
+        } else {
+          setError('');
+          setResult(data);
+          if (data.mutated && onDatabaseChanged) {
+            onDatabaseChanged();
+          }
         }
-      }
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setRunning(false);
-    }
-  };
+      })
+      .catch((e) => {
+        if (!cancelled) setError(String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialSql, onDatabaseChanged]);
 
   const resetDb = async () => {
     await fetch('/api/reset', { method: 'POST' });

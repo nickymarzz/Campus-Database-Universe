@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ForceGraph3D from '3d-force-graph';
 import * as THREE from 'three';
 import SpriteText from 'three-spritetext';
@@ -29,7 +29,9 @@ export default function ObsidianGraph3D({
   const fgRef = useRef(null);
   const nodeCacheRef = useRef(new Map());
   const onSelectNodeRef = useRef(onSelectNode);
-  onSelectNodeRef.current = onSelectNode;
+  useEffect(() => {
+    onSelectNodeRef.current = onSelectNode;
+  }, [onSelectNode]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [searchMiss, setSearchMiss] = useState(false);
@@ -81,25 +83,32 @@ export default function ObsidianGraph3D({
 
   const activeFocusId = hoverNode?.id || selectedNode?.id || null;
 
-  const isNodeHighlighted = (nodeId) => {
-    if (highlightSet.size > 0) return highlightSet.has(nodeId);
-    if (!activeFocusId) return true;
-    if (nodeId === activeFocusId) return true;
-    return adjacency.get(activeFocusId)?.has(nodeId) || false;
-  };
+  const isNodeHighlighted = useCallback(
+    (nodeId) => {
+      if (highlightSet.size > 0) return highlightSet.has(nodeId);
+      if (!activeFocusId) return true;
+      if (nodeId === activeFocusId) return true;
+      return adjacency.get(activeFocusId)?.has(nodeId) || false;
+    },
+    [highlightSet, activeFocusId, adjacency]
+  );
 
-  const isLinkHighlighted = (link) => {
-    const s = typeof link.source === 'object' ? link.source.id : link.source;
-    const t = typeof link.target === 'object' ? link.target.id : link.target;
-    if (highlightSet.size > 0) return highlightSet.has(s) && highlightSet.has(t);
-    if (!activeFocusId) return true;
-    return s === activeFocusId || t === activeFocusId;
-  };
+  const isLinkHighlighted = useCallback(
+    (link) => {
+      const s = typeof link.source === 'object' ? link.source.id : link.source;
+      const t = typeof link.target === 'object' ? link.target.id : link.target;
+      if (highlightSet.size > 0) return highlightSet.has(s) && highlightSet.has(t);
+      if (!activeFocusId) return true;
+      return s === activeFocusId || t === activeFocusId;
+    },
+    [highlightSet, activeFocusId]
+  );
 
   // Mount ForceGraph3D once
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    const nodeCache = nodeCacheRef.current;
 
     const fg = ForceGraph3D({ controlType: 'orbit' })(el)
       .backgroundColor('#090b11')
@@ -223,13 +232,13 @@ export default function ObsidianGraph3D({
       window.removeEventListener('resize', handleResize);
       starGeo.dispose();
       starMat.dispose();
-      for (const entry of nodeCacheRef.current.values()) {
+      for (const entry of nodeCache.values()) {
         entry.sphereGeo.dispose();
         entry.sphereMat.dispose();
         entry.haloGeo.dispose();
         entry.haloMat.dispose();
       }
-      nodeCacheRef.current.clear();
+      nodeCache.clear();
       fg._destructor && fg._destructor();
       fgRef.current = null;
     };
@@ -303,7 +312,16 @@ export default function ObsidianGraph3D({
       const t = typeof link.target === 'object' ? link.target.id : link.target;
       return `${s}.${link.fromCol} → ${t}.${link.toCol} (${link.kind})`;
     });
-  }, [activeFocusId, selectedNode?.id, hoverNode?.id, showLabels, highlightSet, filteredData]);
+  }, [
+    activeFocusId,
+    selectedNode?.id,
+    hoverNode?.id,
+    showLabels,
+    highlightSet,
+    filteredData,
+    isNodeHighlighted,
+    isLinkHighlighted,
+  ]);
 
   // Auto-orbit animation
   useEffect(() => {
