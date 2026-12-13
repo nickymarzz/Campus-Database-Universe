@@ -183,3 +183,19 @@ def test_all_notebook_sql_cells_execute():
     assert executed >= 20
 
 
+def test_notebooks_include_saved_cell_outputs():
+    nbs = client.get("/api/notebooks").json()
+    kinds = set()
+    cells_with_outputs = 0
+    for nb in nbs:
+        for cell in nb["cells"]:
+            outputs = cell.get("outputs", [])
+            if outputs:
+                cells_with_outputs += 1
+                for out in outputs:
+                    kinds.add(out["kind"])
+    assert cells_with_outputs >= 30
+    assert {"text", "table", "image"}.issubset(kinds)
+
+
+

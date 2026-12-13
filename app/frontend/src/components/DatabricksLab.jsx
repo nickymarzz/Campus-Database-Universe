@@ -1,11 +1,67 @@
 import { useEffect, useState } from 'react';
-import { Download, FileCode2, FileText, Play } from 'lucide-react';
+import { Download, FileCode2, FileText, Play, X } from 'lucide-react';
+
+function renderOutputBlock(out, idx) {
+  if (out.kind === 'table') {
+    return (
+      <div key={idx} className="table-wrap" tabIndex={0} role="region" aria-label="Saved notebook table output" style={{ maxBlockSize: 220 }}>
+        <table className="data-table">
+          {out.columns?.length > 0 && (
+            <thead>
+              <tr>
+                {out.columns.map((c, ci) => (
+                  <th key={`${c}-${ci}`} scope="col">{c}</th>
+                ))}
+              </tr>
+            </thead>
+          )}
+          <tbody>
+            {(out.rows || []).map((r, ri) => (
+              <tr key={ri}>
+                {r.map((v, vi) => (
+                  <td key={vi}>{v === null || v === undefined ? 'NULL' : String(v)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (out.kind === 'image') {
+    return (
+      <div key={idx} className="cell-output-img-wrap">
+        <img
+          src={`data:${out.mime || 'image/png'};base64,${out.data}`}
+          alt="Saved notebook chart output"
+          className="cell-output-img"
+        />
+      </div>
+    );
+  }
+
+  if (out.kind === 'error') {
+    return (
+      <div key={idx} className="error-box">
+        {out.text}
+      </div>
+    );
+  }
+
+  return (
+    <pre key={idx} className="cell-output-pre">
+      {out.text}
+    </pre>
+  );
+}
 
 export default function DatabricksLab() {
   const [notebooks, setNotebooks] = useState([]);
   const [selectedNb, setSelectedNb] = useState(null);
-  const [cellResult, setCellResult] = useState(null);
-  const [cellError, setCellError] = useState('');
+  const [liveResults, setLiveResults] = useState({});
+  const [liveErrors, setLiveErrors] = useState({});
+  const [runningCellId, setRunningCellId] = useState(null);
 
   const [nlpFile, setNlpFile] = useState('sejong');
   const [nlpData, setNlpData] = useState(null);
@@ -27,8 +83,13 @@ export default function DatabricksLab() {
       .catch(() => {});
   }, [nlpFile]);
 
-  const runCellSql = async (sqlText) => {
-    setCellError('');
+  const runCellSql = async (cellId, sqlText) => {
+    setRunningCellId(cellId);
+    setLiveErrors((prev) => {
+      const next = { ...prev };
+      delete next[cellId];
+      return next;
+    });
     try {
       const res = await fetch('/api/query', {
         method: 'POST',
@@ -37,14 +98,33 @@ export default function DatabricksLab() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setCellError(data.detail || 'Execution failed');
-        setCellResult(null);
+        setLiveErrors((prev) => ({ ...prev, [cellId]: data.detail || 'Execution failed' }));
+        setLiveResults((prev) => {
+          const next = { ...prev };
+          delete next[cellId];
+          return next;
+        });
       } else {
-        setCellResult(data);
+        setLiveResults((prev) => ({ ...prev, [cellId]: data }));
       }
     } catch (e) {
-      setCellError(String(e));
+      setLiveErrors((prev) => ({ ...prev, [cellId]: String(e) }));
+    } finally {
+      setRunningCellId(null);
     }
+  };
+
+  const clearLiveCell = (cellId) => {
+    setLiveResults((prev) => {
+      const next = { ...prev };
+      delete next[cellId];
+      return next;
+    });
+    setLiveErrors((prev) => {
+      const next = { ...prev };
+      delete next[cellId];
+      return next;
+    });
   };
 
   const maxWordCount = nlpData?.wordFrequencies?.[0]?.count || 1;
@@ -134,7 +214,7 @@ export default function DatabricksLab() {
             <div className="card-title">
               <FileCode2 size={14} /> Preserved Databricks Notebooks ({notebooks.length})
             </div>
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>INLINE SPARK SQL</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>SAVED &amp; LIVE OUTPUTS</span>
           </div>
 
           <div className="card-body">
@@ -145,8 +225,8 @@ export default function DatabricksLab() {
                   className={`hud-btn ${selectedNb?.name === nb.name ? 'active' : ''}`}
                   onClick={() => {
                     setSelectedNb(nb);
-                    setCellResult(null);
-                    setCellError('');
+                    setLiveResults({});
+                    setLiveErrors({});
                   }}
                 >
                   {nb.name} ({nb.cellCount})
@@ -154,66 +234,96 @@ export default function DatabricksLab() {
               ))}
             </div>
 
-            <div style={{ maxBlockSize: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ maxBlockSize: 560, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
               {selectedNb?.cells
                 .filter((c) => c.source.trim().length > 0)
-                .map((cell) => (
-                  <div key={cell.id} className="code-cell">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <span style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                        Cell #{cell.id + 1} · {cell.type}
-                      </span>
-                      {cell.isQuery && cell.sqlContent && (
-                        <button
-                          className="btn-primary"
-                          style={{ padding: '4px 9px', fontSize: 10.5 }}
-                          onClick={() => runCellSql(cell.sqlContent)}
-                        >
-                          <Play size={10} /> Run SQL
-                        </button>
+                .map((cell) => {
+                  const liveRes = liveResults[cell.id];
+                  const liveErr = liveErrors[cell.id];
+                  const savedOutputs = cell.outputs || [];
+
+                  return (
+                    <div key={cell.id} className="code-cell">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: 10.5, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                          Cell #{cell.id + 1} · {cell.type}
+                        </span>
+                        {cell.isQuery && cell.sqlContent && (
+                          <button
+                            className="btn-primary"
+                            style={{ padding: '4px 9px', fontSize: 10.5 }}
+                            disabled={runningCellId === cell.id}
+                            onClick={() => runCellSql(cell.id, cell.sqlContent)}
+                          >
+                            <Play size={10} /> {runningCellId === cell.id ? 'Running...' : 'Run SQL'}
+                          </button>
+                        )}
+                      </div>
+
+                      <pre>{cell.source}</pre>
+
+                      {liveErr && (
+                        <div className="cell-output">
+                          <div className="cell-output-header">
+                            <span>Live Execution Error</span>
+                            <button className="cell-output-clear" onClick={() => clearLiveCell(cell.id)} title="Dismiss">
+                              <X size={11} />
+                            </button>
+                          </div>
+                          <div className="error-box">{liveErr}</div>
+                        </div>
+                      )}
+
+                      {liveRes && (
+                        <div className="cell-output">
+                          <div className="cell-output-header">
+                            <span>
+                              Live SQL Output ({liveRes.rowCount} rows · {liveRes.executionTimeMs} ms)
+                            </span>
+                            <button className="cell-output-clear" onClick={() => clearLiveCell(cell.id)} title="Clear live output">
+                              <X size={11} />
+                            </button>
+                          </div>
+                          <div className="table-wrap" tabIndex={0} role="region" aria-label={`Live output cell ${cell.id + 1}`} style={{ maxBlockSize: 220 }}>
+                            <table className="data-table">
+                              <thead>
+                                <tr>
+                                  {liveRes.columns.map((c) => (
+                                    <th key={c} scope="col">{c}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {liveRes.rows.slice(0, 40).map((r, i) => (
+                                  <tr key={i}>
+                                    {r.map((v, j) => (
+                                      <td key={j}>{v === null ? 'NULL' : String(v)}</td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+
+                      {savedOutputs.length > 0 && (
+                        <div className="cell-output">
+                          <div className="cell-output-header">
+                            <span>Saved Notebook Output</span>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            {savedOutputs.map((out, idx) => renderOutputBlock(out, idx))}
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <pre>{cell.source}</pre>
-                  </div>
-                ))}
+                  );
+                })}
             </div>
           </div>
         </section>
       </div>
-
-      {cellError && <div className="error-box">{cellError}</div>}
-
-      {cellResult && (
-        <section className="card">
-          <div className="panel-header">
-            <div className="card-title">
-              Notebook SQL Output ({cellResult.rowCount} rows · {cellResult.executionTimeMs} ms)
-            </div>
-          </div>
-          <div className="card-body">
-            <div className="table-wrap" tabIndex={0} role="region" aria-label="Notebook SQL output">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    {cellResult.columns.map((c) => (
-                      <th key={c} scope="col">{c}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {cellResult.rows.slice(0, 40).map((r, i) => (
-                    <tr key={i}>
-                      {r.map((v, j) => (
-                        <td key={j}>{v === null ? 'NULL' : String(v)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

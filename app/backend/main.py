@@ -3,6 +3,7 @@ import json
 import os
 import re
 from collections import Counter
+from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
@@ -277,6 +278,92 @@ def student_journey(student_id: str) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc))
 
 
+class _HtmlTableParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.columns: List[str] = []
+        self.rows: List[List[str]] = []
+        self._in_thead = False
+        self._in_tr = False
+        self._in_cell = False
+        self._cell_tag = ""
+        self._cell_buf: List[str] = []
+        self._current_row: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs: List[Any]) -> None:
+        tag_l = tag.lower()
+        if tag_l == "thead":
+            self._in_thead = True
+        elif tag_l == "tr":
+            self._in_tr = True
+            self._current_row = []
+        elif tag_l in ("th", "td") and self._in_tr:
+            self._in_cell = True
+            self._cell_tag = tag_l
+            self._cell_buf = []
+
+    def handle_endtag(self, tag: str) -> None:
+        tag_l = tag.lower()
+        if tag_l == "thead":
+            self._in_thead = False
+        elif tag_l in ("th", "td") and self._in_cell:
+            self._current_row.append("".join(self._cell_buf).strip())
+            self._in_cell = False
+        elif tag_l == "tr" and self._in_tr:
+            if self._current_row:
+                if self._in_thead or (not self.columns and self._cell_tag == "th"):
+                    self.columns = self._current_row
+                else:
+                    self.rows.append(self._current_row)
+            self._in_tr = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            self._cell_buf.append(data)
+
+
+def _extract_cell_outputs(raw_outputs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    parsed: List[Dict[str, Any]] = []
+    for out in raw_outputs or []:
+        out_type = out.get("output_type")
+        if out_type == "stream":
+            text = "".join(out.get("text", []))
+            if text.strip():
+                parsed.append({"kind": "text", "text": text.rstrip("\n")})
+        elif out_type in ("display_data", "execute_result"):
+            data = out.get("data") or {}
+            emitted = False
+            if "image/png" in data:
+                img = "".join(data["image/png"]) if isinstance(data["image/png"], list) else str(data["image/png"])
+                img = img.strip()
+                if img:
+                    parsed.append({"kind": "image", "mime": "image/png", "data": img})
+                    emitted = True
+            if "text/html" in data:
+                html_str = "".join(data["text/html"]) if isinstance(data["text/html"], list) else str(data["text/html"])
+                parser = _HtmlTableParser()
+                parser.feed(html_str)
+                if parser.columns or parser.rows:
+                    parsed.append(
+                        {
+                            "kind": "table",
+                            "columns": parser.columns,
+                            "rows": parser.rows[:40],
+                            "totalRows": len(parser.rows),
+                        }
+                    )
+                    emitted = True
+            if not emitted and "text/plain" in data:
+                plain = "".join(data["text/plain"]) if isinstance(data["text/plain"], list) else str(data["text/plain"])
+                if plain.strip():
+                    parsed.append({"kind": "text", "text": plain.rstrip("\n")})
+        elif out_type == "error":
+            ename = out.get("ename", "Error")
+            evalue = out.get("evalue", "")
+            parsed.append({"kind": "error", "text": f"{ename}: {evalue}".strip(": ")})
+    return parsed
+
+
 @app.get("/api/notebooks")
 def get_notebooks() -> List[Dict[str, Any]]:
     if not os.path.isdir(NOTEBOOKS_DIR):
@@ -318,6 +405,7 @@ def get_notebooks() -> List[Dict[str, Any]]:
                         "source": source,
                         "isQuery": is_query,
                         "sqlContent": sql_content,
+                        "outputs": _extract_cell_outputs(cell.get("outputs", [])),
                     }
                 )
             notebooks.append(
